@@ -17,7 +17,6 @@ const CFG = {
   api: '',
   salt: 'mirvkusa-2026',   // должна совпадать с SALT в apps_script.gs
   snow: 'auto',            // снег сверху: 'auto' = декабрь, январь, февраль; true = всегда; false = выключен
-  pinned: 'karta',         // id статьи, закреплённой в ленте
 };
 // Уровни карты: сумма покупок в винотеках → скидка
 const LEVELS = [
@@ -56,7 +55,6 @@ const IP = {
   send: '<path d="M20.5 3.5 3.5 10.5l7 2.5 2.5 7z"/><path d="m10.5 13 3.5-3.5"/>',
   read: '<path d="M12 6.5C10.3 5 7.8 4.5 4 4.5v13c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-13c-3.8 0-6.3.5-8 2z"/><path d="M12 6.5v13"/>',
   arrow: '<path d="M7.5 16.5 16.5 7.5M9 7.5h7.5V15"/>',
-  pinned: '<path d="M9 4h6l-.8 6 3.3 3.5h-11L9.8 10z"/><path d="M12 13.5V20"/>',
   next: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
   glass: '<path d="M7.5 3.5h9c.3 4.5-.8 8-4.5 8.5-3.7-.5-4.8-4-4.5-8.5z"/><path d="M12 12v8M8.5 20.5h7"/>',
   calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
@@ -153,7 +151,7 @@ function reveal(main) {
       e.target.style.animationDelay = Math.min(k++, 5) * 45 + 'ms'; e.target.classList.remove('rv'); e.target.classList.add('rvin'); });
   }, { rootMargin: '0px 0px -4% 0px' });
   const h = innerHeight;
-  main.querySelectorAll('.grid>.card,.tile,.plate,.lv,.post,.fact,.mo,.shopc,.order').forEach(el => {
+  main.querySelectorAll('.grid>.card,.tile,.plate,.lv,.acard,.fact,.mo,.shopc,.order').forEach(el => {
     if (el.getBoundingClientRect().top > h) { el.classList.add('rv'); revealer.observe(el); }
   });
 }
@@ -424,16 +422,14 @@ function tint(x) {
 }
 // ---------- Статьи ----------
 const ART_TAGS = ['Все', 'Сорта', 'История', 'О нас'];
-const AV = '<span class="av">PW</span>';
-// пост в ленте, как в телеграм-канале
-function artPost(a) {
+const SRC = (a, short) => `<div class="src"><span class="av">PW</span><span><b>Premium Wine</b>${short ? '' : ` · ${dt(a.date)}`}</span></div>`;
+function artCard(a, big) {
   const sv = S.saved.includes(a.id);
-  return `<article class="post"><div class="bub">
-      <div data-post="${a.id}"><img class="bph" loading="lazy" src="${a.img}" alt="">
-        <div class="bt2"><span class="bn">Premium Wine</span><h3>${esc(a.title)}</h3><p>${esc(a.lead)}</p>
-          <div class="bm"><span class="htag">#${esc(a.tag.replace(/\s/g, '_').toLowerCase())}</span><span>${a.min} мин чтения</span></div></div></div>
-      <div class="kb2"><button data-post="${a.id}">${ic('read')} Читать</button><button class="${sv ? 'on' : ''}" data-save="${a.id}">${ic('bookmark')} ${sv ? 'Сохранено' : 'Сохранить'}</button></div>
-    </div><button class="shr" data-share="${a.id}" aria-label="Поделиться">${ic('share')}</button></article>`;
+  return `<article class="acard ${big ? 'big' : ''}" data-post="${a.id}">
+    <div class="ph"><img loading="lazy" src="${a.img}" alt=""><span class="tg">${esc(a.tag)}</span></div>
+    ${SRC(a)}
+    <h3>${esc(a.title)}</h3><p>${esc(a.lead)}</p>
+    <div class="am"><span>${a.min} мин чтения</span><button class="${sv ? 'on' : ''}" data-save="${a.id}" aria-label="Сохранить">${ic('bookmark')}</button></div></article>`;
 }
 function artMini(a) {
   return `<article class="amini" data-post="${a.id}"><img loading="lazy" src="${a.img}" alt="">
@@ -504,17 +500,9 @@ function vFeed() {
   const tag = S.atag || 'Все';
   const list = S.arts.filter(a => tag === 'Все' || a.tag === tag || (tag === 'Сохранённые' && S.saved.includes(a.id)));
   const tags = S.saved.length ? [...ART_TAGS, 'Сохранённые'] : ART_TAGS;
-  const pin = S.arts.find(a => a.id === CFG.pinned);
-  let day = '';
-  const posts = list.map(a => { const d = dt(a.date); const sep = d !== day ? `<div class="day"><span>${d}</span></div>` : ''; day = d; return sep + artPost(a); }).join('');
-  return `<div class="tg"><div class="tgh">
-      <div class="tgr">${AV}<div class="tgn"><b>Premium Wine</b><small>${S.arts.length} ${plural(S.arts.length, 'статья', 'статьи', 'статей')} о вине</small></div>
-        <button class="back" data-href="${CFG.channel}" aria-label="Открыть канал в Телеграме">${ic('send')}</button></div>
-      <div class="tgt">${tags.map(t => `<button class="${t === tag ? 'on' : ''}" data-atag="${t}">${t}</button>`).join('')}</div>
-      ${pin && tag === 'Все' ? `<button class="tgp" data-post="${pin.id}"><img src="${pin.img}" alt=""><span><b>Закреплённая статья</b><small>${esc(pin.title)}</small></span>${ic('pinned')}</button>` : ''}
-    </div>
-    <div class="tgl">${posts || '<div class="day"><span>Здесь пока пусто</span></div>'}</div>
-    <button class="tgj" data-href="${CFG.channel}">Открыть наш канал в Телеграме</button></div>`;
+  return `<h1 class="ttl">Статьи</h1><p class="sub">Мифы о сортах, история вина и как устроены наши винотеки</p>
+  <div class="chips">${tags.map(t => `<button class="chip ${t === tag ? 'on' : ''}" data-atag="${t}">${t}</button>`).join('')}</div>
+  <div class="feed">${list.map((a, k) => artCard(a, k === 0 && tag === 'Все')).join('') || '<div class="empty">Здесь пока пусто</div>'}</div>`;
 }
 function vPost() {
   const k = S.arts.findIndex(a => a.id === S.post);
@@ -534,14 +522,14 @@ function vPost() {
   const li = a.blocks.map(b => b.t).lastIndexOf('p');
   if (li === a.blocks.length - 1) body[li] = `<p class="end">${esc(a.blocks[li].x)}</p>`;
   const more = S.arts.filter(x => x.id !== a.id && x.tag === a.tag).concat(S.arts.filter(x => x.tag !== a.tag)).slice(0, 3);
-  return `<div class="apage"><div class="ivb"><button class="back" data-go="feed" aria-label="Назад">${ic('back')}</button><b>Premium Wine</b>
-      <button class="back ${sv ? 'on' : ''}" data-save="${a.id}" aria-label="Сохранить">${ic('bookmark')}</button><button class="back" data-share="${a.id}" aria-label="Поделиться">${ic('share')}</button><i id="ivp"></i></div>
-    <div class="ahero"><img src="${a.img}" alt=""></div>
-    <div class="abody"><h1>${esc(a.title)}</h1>
-      <div class="src">${AV}<span><b>Premium Wine</b><br>${dt(a.date)} · ${a.min} мин чтения · ${esc(a.tag)}</span></div>
+  return `<div class="apage">
+    <div class="ahero"><img src="${a.img}" alt=""><div class="tb"><button class="gbtn" data-go="feed" aria-label="Назад">${ic('back')}</button>
+      <span style="display:flex;gap:8px"><button class="gbtn ${sv ? 'on' : ''}" data-save="${a.id}" aria-label="Сохранить">${ic('bookmark')}</button><button class="gbtn" data-share="${a.id}" aria-label="Поделиться">${ic('share')}</button></span></div></div>
+    <div class="abody"><span class="rub">${esc(a.tag)} · ${a.min} мин чтения</span>
+      <h1>${esc(a.title)}</h1>${SRC(a)}
       <p class="lead">${esc(a.lead)}</p>${body.join('')}
       <div class="aact"><button class="btn ${sv ? 'light' : 'ghost'} grow" data-save="${a.id}">${ic('bookmark')} ${sv ? 'Сохранено' : 'Сохранить'}</button><button class="btn ghost grow" data-share="${a.id}">${ic('share')} Поделиться</button></div>
-      <h2 class="sec">Читайте также</h2><div class="rel">${more.map(x => `<button data-post="${x.id}"><span><b>${esc(x.title)}</b><small>${esc(x.tag)} · ${x.min} мин чтения</small></span><img loading="lazy" src="${x.img}" alt=""></button>`).join('')}</div>
+      <h2 class="sec">Читайте также</h2><div class="feed">${more.map(x => artCard(x)).join('')}</div>
     </div></div>`;
 }
 function shopOpts(sel, city) {
@@ -864,7 +852,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.defe
     if (e.touches.length !== 1 || !TABS.includes(S.view) || reduced()) return;
     const t = e.touches[0];
     if (t.clientX < 24 || t.clientX > innerWidth - 24) return;           // край экрана оставляем системе
-    if (e.target.closest('.row,.frow,.chips,.filters,.tgt,input,textarea,select')) return;
+    if (e.target.closest('.row,.frow,.chips,.filters,input,textarea,select')) return;
     st = { x: t.clientX, y: t.clientY, dx: 0, t: Date.now(), from: TABS.indexOf(S.view) };
   }, { passive: true });
   main.addEventListener('touchmove', e => {
@@ -916,8 +904,6 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.defe
   const up = () => { if (!d) return; const x = d; d = null; if (!x.on) return; sh.style.transition = ''; void sh.offsetWidth; if (x.dy > 110) closeSheet(); else sh.style.transform = ''; };
   sh.addEventListener('touchend', up); sh.addEventListener('touchcancel', up);
 })();
-// полоска прочитанного в статье
-addEventListener('scroll', () => { const p = $('#ivp'); if (p) { const h = document.documentElement.scrollHeight - innerHeight; p.style.transform = `scaleX(${h > 0 ? Math.min(1, scrollY / h) : 0})`; } }, { passive: true });
 
 // ---------- Снег в верхней части экрана ----------
 function snow() {
