@@ -959,5 +959,5 @@ function ageGate() {
   else S.view = VIEWS[h] && h !== 'done' ? h : 'home';
   history.replaceState({ v: S.view, post: S.post }, '', '#' + (S.view === 'post' ? 'post-' + S.post : S.view)); render('v');
   S.orders.forEach(o => { if (o.status === 'sending' || o.status === 'failed') { o.status = 'sent'; delete o.msg; } }); save();
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.MV_DATA) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.MV_DATA) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 })();
