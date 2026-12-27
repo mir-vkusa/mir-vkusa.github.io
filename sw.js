@@ -1,4 +1,4 @@
-const V='mv-v4';
+const V='mv-v5';
 const SHELL=['./','index.html','app.js','manifest.webmanifest','icons/icon-192.png','vendor/qrcode.js','img/bottle.svg',
  'fonts/jost-cyrillic.woff2','fonts/jost-latin.woff2','fonts/oranienbaum-cyrillic.woff2','fonts/oranienbaum-latin.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting();});

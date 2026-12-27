@@ -439,14 +439,14 @@ function artMini(a) {
   return `<article class="amini" data-post="${a.id}"><img loading="lazy" src="${a.img}" alt="">
     <div class="gl"><span class="rub">${esc(a.tag)}</span><b>${esc(a.title)}</b><small>${a.min} мин чтения</small></div></article>`;
 }
-const CAT_IMG = { vino: 1, shampanskoe: 1, viski: 1, konyak: 1, dzhin: 1, liker: 1, bezalkogolnaya_produktsiya: 1, gastronomiya: 1 };
+const CAT_IMG = Object.fromEntries(CATS.map(([k]) => [k, 1]));   // фото категорий: img/ph/c-<код>.webp
 
 function vHome() {
   const u = S.user;
   const tiles = CATS.filter(([k]) => S.cat.some(x => x.c === k)).map(([k, t]) => {
     const n = S.cat.filter(x => x.c === k).length;
     const lab = `<span class="tl"><b>${t}</b><small>${n}</small></span>`;
-    if (CAT_IMG[k]) return `<button class="tile" data-cat="${k}"><img loading="lazy" src="img/c/${k}.webp" alt="">${lab}</button>`;
+    if (CAT_IMG[k]) return `<button class="tile" data-cat="${k}"><img loading="lazy" src="img/ph/c-${k}.webp" alt="">${lab}</button>`;
     const b = S.cat.find(x => x.c === k && x.b);
     return `<button class="tile solid" data-cat="${k}">${b ? `<img class="bt" loading="lazy" src="b/${b.b}.webp" alt="">` : ''}${lab}</button>`;
   }).join('');
