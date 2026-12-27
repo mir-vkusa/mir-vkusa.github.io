@@ -16,6 +16,8 @@ const CFG = {
   // Пусто = заявки идут через FormSubmit, а «Мой винный год» показывает пример.
   api: '',
   salt: 'mirvkusa-2026',   // должна совпадать с SALT в apps_script.gs
+  snow: 'auto',            // снег сверху: 'auto' = декабрь, январь, февраль; true = всегда; false = выключен
+  pinned: 'karta',         // id статьи, закреплённой в ленте
 };
 // Уровни карты: сумма покупок в винотеках → скидка
 const LEVELS = [
@@ -54,6 +56,7 @@ const IP = {
   send: '<path d="M20.5 3.5 3.5 10.5l7 2.5 2.5 7z"/><path d="m10.5 13 3.5-3.5"/>',
   read: '<path d="M12 6.5C10.3 5 7.8 4.5 4 4.5v13c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-13c-3.8 0-6.3.5-8 2z"/><path d="M12 6.5v13"/>',
   arrow: '<path d="M7.5 16.5 16.5 7.5M9 7.5h7.5V15"/>',
+  pinned: '<path d="M9 4h6l-.8 6 3.3 3.5h-11L9.8 10z"/><path d="M12 13.5V20"/>',
   next: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
   glass: '<path d="M7.5 3.5h9c.3 4.5-.8 8-4.5 8.5-3.7-.5-4.8-4-4.5-8.5z"/><path d="M12 12v8M8.5 20.5h7"/>',
   calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
@@ -75,7 +78,7 @@ const S = {
   orders: LS.get('orders', []),
   card: LS.get('card', null),        // {code}
   saved: LS.get('saved', []),        // id статей
-  view: 'home', q: '', catSel: null, filters: { color: '', sugar: '', country: '' }, sort: 'pop',
+  pos: {}, view: 'home', q: '', catSel: null, filters: { color: '', sugar: '', country: '' }, sort: 'pop',
 };
 const save = () => { LS.set('saved', S.saved); LS.set('cart', S.cart); LS.set('fav', S.fav); LS.set('user', S.user); LS.set('orders', S.orders); LS.set('card', S.card); };
 
@@ -127,6 +130,7 @@ function render(mode = 'nav') {
   const v = VIEWS[S.view] ? S.view : 'home';
   const tab = TAB_OF[v] || v;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.v === tab));
+  setInd(TABS.indexOf(tab));
   updBadge();
   const main = $('#main');
   main.innerHTML = VIEWS[v]();
@@ -135,9 +139,26 @@ function render(mode = 'nav') {
     void main.offsetWidth; main.classList.add('v');
     [...main.children].forEach((el, k) => el.style.setProperty('--i', Math.min(k, 8)));
   }
-  if (mode) window.scrollTo(0, 0);
+  if (mode) { window.scrollTo(0, 0); reveal(main); }
   main.querySelectorAll('img').forEach(im => { if (!im.complete) { im.classList.add('lz'); im.onload = im.onerror = () => im.classList.remove('lz'); } });
 }
+// карточки ниже первого экрана появляются, когда до них докрутили
+let revealer = null;
+function reveal(main) {
+  if (revealer) revealer.disconnect();
+  if (reduced() || !window.IntersectionObserver) return;
+  revealer = new IntersectionObserver(es => {
+    let k = 0;
+    es.forEach(e => { if (!e.isIntersecting) return; revealer.unobserve(e.target);
+      e.target.style.animationDelay = Math.min(k++, 5) * 45 + 'ms'; e.target.classList.remove('rv'); e.target.classList.add('rvin'); });
+  }, { rootMargin: '0px 0px -4% 0px' });
+  const h = innerHeight;
+  main.querySelectorAll('.grid>.card,.tile,.plate,.lv,.post,.fact,.mo,.shopc,.order').forEach(el => {
+    if (el.getBoundingClientRect().top > h) { el.classList.add('rv'); revealer.observe(el); }
+  });
+}
+// бордовый круг в меню скользит к активной вкладке; k может быть дробным, пока палец ведёт экран
+function setInd(k, live) { const el = $('#ind'); if (!el || k < 0) return; el.style.transition = live ? 'none' : ''; el.style.transform = `translateX(${k * 100}%)`; }
 // ---------- Переходы между экранами ----------
 const TABS = ['home', 'list', 'feed', 'cart', 'me'];
 const depth = v => TABS.includes(v) ? 0 : 1;
@@ -180,11 +201,13 @@ function updBadge(pop) {
   if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
 }
 function go(v, opt = {}) {
-  const from = S.view; Object.assign(S, opt); S.view = v;
+  const from = S.view; S.pos[from] = window.scrollY; Object.assign(S, opt); S.view = v;
   history.pushState({ v, post: S.post }, '', '#' + (v === 'post' ? 'post-' + S.post : v));
   let k = kindOf(from, v); if (from === 'post' && v === 'post') k = 'push';
-  transit(k, () => render('nav'));
+  transit(k, () => { render('nav'); if (k === 'pop') restore(v); });
 }
+// при возврате из раздела экран остаётся там, где его оставили
+function restore(v) { const y = S.pos[v]; if (!y) return; window.scrollTo(0, y); if (revealer) reveal($('#main')); document.querySelectorAll('.rv').forEach(el => { if (el.getBoundingClientRect().top < innerHeight) el.classList.remove('rv'); }); }
 function rerender() { const y = window.scrollY; render(false); window.scrollTo(0, y); }
 
 // ---------- Карта друга ----------
@@ -401,14 +424,16 @@ function tint(x) {
 }
 // ---------- Статьи ----------
 const ART_TAGS = ['Все', 'Сорта', 'История', 'О нас'];
-const SRC = (a, short) => `<div class="src"><span class="av">PW</span><span><b>Premium Wine</b>${short ? '' : ` · ${dt(a.date)}`}</span></div>`;
-function artCard(a, big) {
+const AV = '<span class="av">PW</span>';
+// пост в ленте, как в телеграм-канале
+function artPost(a) {
   const sv = S.saved.includes(a.id);
-  return `<article class="acard ${big ? 'big' : ''}" data-post="${a.id}">
-    <div class="ph"><img loading="lazy" src="${a.img}" alt=""><span class="tg">${esc(a.tag)}</span></div>
-    ${SRC(a)}
-    <h3>${esc(a.title)}</h3><p>${esc(a.lead)}</p>
-    <div class="am"><span>${a.min} мин чтения</span><button class="${sv ? 'on' : ''}" data-save="${a.id}" aria-label="Сохранить">${ic('bookmark')}</button></div></article>`;
+  return `<article class="post"><div class="bub">
+      <div data-post="${a.id}"><img class="bph" loading="lazy" src="${a.img}" alt="">
+        <div class="bt2"><span class="bn">Premium Wine</span><h3>${esc(a.title)}</h3><p>${esc(a.lead)}</p>
+          <div class="bm"><span class="htag">#${esc(a.tag.replace(/\s/g, '_').toLowerCase())}</span><span>${a.min} мин чтения</span></div></div></div>
+      <div class="kb2"><button data-post="${a.id}">${ic('read')} Читать</button><button class="${sv ? 'on' : ''}" data-save="${a.id}">${ic('bookmark')} ${sv ? 'Сохранено' : 'Сохранить'}</button></div>
+    </div><button class="shr" data-share="${a.id}" aria-label="Поделиться">${ic('share')}</button></article>`;
 }
 function artMini(a) {
   return `<article class="amini" data-post="${a.id}"><img loading="lazy" src="${a.img}" alt="">
@@ -479,14 +504,22 @@ function vFeed() {
   const tag = S.atag || 'Все';
   const list = S.arts.filter(a => tag === 'Все' || a.tag === tag || (tag === 'Сохранённые' && S.saved.includes(a.id)));
   const tags = S.saved.length ? [...ART_TAGS, 'Сохранённые'] : ART_TAGS;
-  return `<h1 class="ttl">Статьи</h1><p class="sub">Мифы о сортах, история вина и как устроены наши винотеки</p>
-  <div class="chips">${tags.map(t => `<button class="chip ${t === tag ? 'on' : ''}" data-atag="${t}">${t}</button>`).join('')}</div>
-  <div class="feed">${list.map((a, k) => artCard(a, k === 0 && tag === 'Все')).join('') || '<div class="empty">Здесь пока пусто</div>'}</div>`;
+  const pin = S.arts.find(a => a.id === CFG.pinned);
+  let day = '';
+  const posts = list.map(a => { const d = dt(a.date); const sep = d !== day ? `<div class="day"><span>${d}</span></div>` : ''; day = d; return sep + artPost(a); }).join('');
+  return `<div class="tg"><div class="tgh">
+      <div class="tgr">${AV}<div class="tgn"><b>Premium Wine</b><small>${S.arts.length} ${plural(S.arts.length, 'статья', 'статьи', 'статей')} о вине</small></div>
+        <button class="back" data-href="${CFG.channel}" aria-label="Открыть канал в Телеграме">${ic('send')}</button></div>
+      <div class="tgt">${tags.map(t => `<button class="${t === tag ? 'on' : ''}" data-atag="${t}">${t}</button>`).join('')}</div>
+      ${pin && tag === 'Все' ? `<button class="tgp" data-post="${pin.id}"><img src="${pin.img}" alt=""><span><b>Закреплённая статья</b><small>${esc(pin.title)}</small></span>${ic('pinned')}</button>` : ''}
+    </div>
+    <div class="tgl">${posts || '<div class="day"><span>Здесь пока пусто</span></div>'}</div>
+    <button class="tgj" data-href="${CFG.channel}">Открыть наш канал в Телеграме</button></div>`;
 }
 function vPost() {
   const k = S.arts.findIndex(a => a.id === S.post);
   const a = S.arts[k];
-  if (!a) return vFeed();
+  if (!a) { S.view = 'feed'; return vFeed(); }
   const sv = S.saved.includes(a.id);
   let n = 0;
   const body = a.blocks.map(b => {
@@ -501,14 +534,14 @@ function vPost() {
   const li = a.blocks.map(b => b.t).lastIndexOf('p');
   if (li === a.blocks.length - 1) body[li] = `<p class="end">${esc(a.blocks[li].x)}</p>`;
   const more = S.arts.filter(x => x.id !== a.id && x.tag === a.tag).concat(S.arts.filter(x => x.tag !== a.tag)).slice(0, 3);
-  return `<div class="apage">
-    <div class="ahero"><img src="${a.img}" alt=""><div class="tb"><button class="gbtn" data-go="feed" aria-label="Назад">${ic('back')}</button>
-      <span style="display:flex;gap:8px"><button class="gbtn ${sv ? 'on' : ''}" data-save="${a.id}" aria-label="Сохранить">${ic('bookmark')}</button><button class="gbtn" data-share="${a.id}" aria-label="Поделиться">${ic('share')}</button></span></div></div>
-    <div class="abody"><span class="rub">${esc(a.tag)} · ${a.min} мин чтения</span>
-      <h1>${esc(a.title)}</h1>${SRC(a)}
+  return `<div class="apage"><div class="ivb"><button class="back" data-go="feed" aria-label="Назад">${ic('back')}</button><b>Premium Wine</b>
+      <button class="back ${sv ? 'on' : ''}" data-save="${a.id}" aria-label="Сохранить">${ic('bookmark')}</button><button class="back" data-share="${a.id}" aria-label="Поделиться">${ic('share')}</button><i id="ivp"></i></div>
+    <div class="ahero"><img src="${a.img}" alt=""></div>
+    <div class="abody"><h1>${esc(a.title)}</h1>
+      <div class="src">${AV}<span><b>Premium Wine</b><br>${dt(a.date)} · ${a.min} мин чтения · ${esc(a.tag)}</span></div>
       <p class="lead">${esc(a.lead)}</p>${body.join('')}
       <div class="aact"><button class="btn ${sv ? 'light' : 'ghost'} grow" data-save="${a.id}">${ic('bookmark')} ${sv ? 'Сохранено' : 'Сохранить'}</button><button class="btn ghost grow" data-share="${a.id}">${ic('share')} Поделиться</button></div>
-      <h2 class="sec">Читайте также</h2><div class="feed">${more.map(x => artCard(x)).join('')}</div>
+      <h2 class="sec">Читайте также</h2><div class="rel">${more.map(x => `<button data-post="${x.id}"><span><b>${esc(x.title)}</b><small>${esc(x.tag)} · ${x.min} мин чтения</small></span><img loading="lazy" src="${x.img}" alt=""></button>`).join('')}</div>
     </div></div>`;
 }
 function shopOpts(sel, city) {
@@ -639,7 +672,7 @@ function installBlock() {
 // ---------- Нижний лист ----------
 function openSheet(body, foot = '') {
   $('#sheet').innerHTML = `<div class="sh"><div class="grab"></div><button class="x" data-close aria-label="Закрыть">${ic('x')}</button>${body}</div>${foot ? `<div class="sf">${foot}</div>` : ''}`;
-  $('#sheetwrap').classList.add('on');
+  $('#sheet').style.transform = ''; $('#sheetwrap').classList.add('on'); document.body.style.overflow = 'hidden';
 }
 function openProduct(i) {
   const x = S.cat[i]; if (!x) return;
@@ -658,9 +691,24 @@ function openProduct(i) {
       : `<button class="btn grow" data-add="${i}">Добавить в заявку</button>`}`);
   S.sheet = i;
 }
-function closeSheet() { $('#sheetwrap').classList.remove('on'); S.sheet = null; }
+function closeSheet() { $('#sheet').style.transform = ''; $('#sheetwrap').classList.remove('on'); document.body.style.overflow = ''; S.sheet = null; }
 
 // ---------- Действия ----------
+// бутылка улетает в «Заявку»
+function flyToCart(btn, i) {
+  if (reduced() || !Element.prototype.animate) return;
+  const src = (btn.closest('.card') || $('#sheet')).querySelector('.ci img,.si img'); const to = document.querySelector('.tab[data-v="cart"] .tc');
+  if (!src || !to) return;
+  const a = src.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const h = Math.min(a.height, 190), w = h * .5;
+  const f = document.createElement('img'); f.className = 'fly'; f.src = src.currentSrc || src.src;
+  f.style.cssText = `left:${a.left + a.width / 2 - w / 2}px;top:${a.top + a.height / 2 - h / 2}px;width:${w}px;height:${h}px`;
+  document.body.appendChild(f);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  const an = f.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx * .45}px,${Math.min(dy * .25, 0) - 50}px) scale(.75) rotate(12deg)`, opacity: 1, offset: .45 },
+    { transform: `translate(${dx}px,${dy}px) scale(.12) rotate(28deg)`, opacity: .5 }], { duration: 620, easing: 'cubic-bezier(.45,.05,.5,1)' });
+  an.onfinish = () => { f.remove(); updBadge(true); }; setTimeout(() => f.remove(), 900);
+}
 function addToCart(i, d = 1) {
   const x = S.cat[i]; const q = (S.cart[x.u] || 0) + d;
   if (q <= 0) delete S.cart[x.u]; else S.cart[x.u] = Math.min(q, 99);
@@ -739,7 +787,7 @@ document.addEventListener('click', e => {
   if (!t) return;
   if (t.id === 'sheetwrap') { if (e.target === t) closeSheet(); return; }
   const ds = t.dataset;
-  if (ds.add != null) { e.stopPropagation(); addToCart(+ds.add, 1); return; }
+  if (ds.add != null) { e.stopPropagation(); flyToCart(t, +ds.add); addToCart(+ds.add, 1); return; }
   if (ds.q != null) { addToCart(+ds.q, +ds.d); return; }
   if (ds.fav != null) { const u = S.cat[+ds.fav].u; const on = !S.fav.includes(u); S.fav = on ? [u, ...S.fav] : S.fav.filter(v => v !== u); save(); openProduct(+ds.fav); toast(on ? 'Сохранили в избранное' : 'Убрали из избранного'); return; }
   if (ds.close != null) { closeSheet(); return; }
@@ -800,9 +848,109 @@ document.addEventListener('submit', e => {
 window.addEventListener('popstate', ev => {
   if ($('#qrfull').classList.contains('on')) { $('#qrfull').classList.remove('on'); }
   if (S.sheet != null || $('#sheetwrap').classList.contains('on')) { closeSheet(); }
-  const from = S.view; S.view = ev.state?.v || 'home'; S.post = ev.state?.post; transit(kindOf(from, S.view) || (from === 'post' ? 'pop' : null), () => render('nav'));
+  const from = S.view; S.pos[from] = window.scrollY; S.view = ev.state?.v || 'home'; S.post = ev.state?.post;
+  const k = kindOf(from, S.view) || (from === 'post' ? 'pop' : null); transit(k, () => { render('nav'); if (k === 'pop') restore(S.view); });
 });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.deferredPrompt = e; if (S.view === 'me') rerender(); });
+
+// ---------- Жесты ----------
+// свайп между вкладками: соседний экран едет за пальцем
+(() => {
+  let st = null;
+  const main = $('#main');
+  const clean = () => { main.getAnimations?.().forEach(a => a.cancel()); main.style.transform = ''; if (st?.g) st.g.remove(); st = null; };
+  main.addEventListener('touchstart', e => {
+    if (st?.busy) return; st = null;
+    if (e.touches.length !== 1 || !TABS.includes(S.view) || reduced()) return;
+    const t = e.touches[0];
+    if (t.clientX < 24 || t.clientX > innerWidth - 24) return;           // край экрана оставляем системе
+    if (e.target.closest('.row,.frow,.chips,.filters,.tgt,input,textarea,select')) return;
+    st = { x: t.clientX, y: t.clientY, dx: 0, t: Date.now(), from: TABS.indexOf(S.view) };
+  }, { passive: true });
+  main.addEventListener('touchmove', e => {
+    if (!st || st.busy) return;
+    const t = e.touches[0]; const dx = t.clientX - st.x, dy = t.clientY - st.y;
+    if (!st.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { st = null; return; }
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      st.on = true; st.x = t.clientX; return;
+    }
+    if (e.cancelable) e.preventDefault();
+    const w = innerWidth, dir = dx < 0 ? 1 : -1, to = TABS[st.from + dir];
+    if (st.dir !== dir) {
+      st.g?.remove(); st.g = null; st.dir = dir; st.to = to;
+      if (to) {
+        st.g = document.createElement('div'); st.g.className = 'vghost';
+        const c = document.createElement('div'); c.id = 'mainclone'; c.innerHTML = VIEWS[to](); st.g.appendChild(c); document.body.appendChild(st.g);
+      }
+    }
+    st.dx = to ? dx : dx * .25;
+    main.style.transform = `translateX(${st.dx}px)`;
+    if (st.g) st.g.style.transform = `translateX(${st.dx + dir * w}px)`;
+    if (to) setInd(st.from - st.dx / w, true);
+  }, { passive: false });
+  const end = cancelled => {
+    if (!st || st.busy) return; if (!st.on) { st = null; return; }
+    const w = innerWidth, v = Math.abs(st.dx) / Math.max(1, Date.now() - st.t);
+    const ok = !cancelled && st.to && (Math.abs(st.dx) > w * .32 || (v > .45 && Math.abs(st.dx) > 40));
+    const o = { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }; st.busy = true;
+    const cur = st, target = ok ? -cur.dir * w : 0;
+    main.animate([{ transform: `translateX(${cur.dx}px)` }, { transform: `translateX(${target}px)` }], o);
+    if (cur.g) cur.g.animate([{ transform: `translateX(${cur.dx + cur.dir * w}px)` }, { transform: `translateX(${target + cur.dir * w}px)` }], o);
+    setInd(ok ? cur.from + cur.dir : cur.from);
+    setTimeout(() => {
+      if (ok) { S.pos[S.view] = window.scrollY; S.view = cur.to; history.pushState({ v: S.view, post: S.post }, '', '#' + S.view); render('nav'); }
+      clean();
+    }, 265);
+  };
+  main.addEventListener('touchend', () => end(false)); main.addEventListener('touchcancel', () => end(true));
+
+  // нижний лист закрывается движением вниз
+  const sh = $('#sheet'); let d = null;
+  sh.addEventListener('touchstart', e => { const b = sh.querySelector('.sh'); d = b && b.scrollTop <= 0 && !e.target.closest('input,textarea,select') ? { y: e.touches[0].clientY, x: e.touches[0].clientX, dy: 0 } : null; }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (!d) return; const dy = e.touches[0].clientY - d.y;
+    if (!d.on) { if (dy < -4 || Math.abs(e.touches[0].clientX - d.x) > Math.abs(dy) + 6) { d = null; return; } if (dy < 8) return; d.on = true; sh.style.transition = 'none'; }
+    if (e.cancelable) e.preventDefault(); d.dy = Math.max(0, dy); sh.style.transform = `translateY(${d.dy}px)`;
+  }, { passive: false });
+  const up = () => { if (!d) return; const x = d; d = null; if (!x.on) return; sh.style.transition = ''; void sh.offsetWidth; if (x.dy > 110) closeSheet(); else sh.style.transform = ''; };
+  sh.addEventListener('touchend', up); sh.addEventListener('touchcancel', up);
+})();
+// полоска прочитанного в статье
+addEventListener('scroll', () => { const p = $('#ivp'); if (p) { const h = document.documentElement.scrollHeight - innerHeight; p.style.transform = `scaleX(${h > 0 ? Math.min(1, scrollY / h) : 0})`; } }, { passive: true });
+
+// ---------- Снег в верхней части экрана ----------
+function snow() {
+  const m = new Date().getMonth();
+  if (CFG.snow === false || (CFG.snow === 'auto' && ![11, 0, 1].includes(m)) || reduced()) return;
+  const cv = document.createElement('canvas'); cv.id = 'snow'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+  const cx = cv.getContext('2d'); const k = Math.min(devicePixelRatio || 1, 2); let W, H, fl = [], raf = 0, last = 0, sy = scrollY, wind = 0;
+  // рисуем снежинки один раз, дальше только копируем
+  const sprite = star => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.translate(32, 32);
+    g.shadowColor = 'rgba(107,30,33,.75)'; g.shadowBlur = 9; g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 4; g.lineCap = 'round';
+    if (!star) { g.beginPath(); g.arc(0, 0, 18, 0, 7); g.fill(); return c; }
+    g.beginPath();
+    for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.moveTo(0, 0); g.lineTo(0, -24); g.moveTo(-7, -21); g.lineTo(0, -14); g.lineTo(7, -21); }
+    g.stroke(); return c;
+  };
+  const dot = sprite(false), star = sprite(true);
+  const make = any => { const s = Math.random() < .4, z = .45 + Math.random() * .55;
+    return { s, z, r: (s ? 21 : 10) * z, x: Math.random() * W, y: any ? Math.random() * H : -20, v: (s ? 20 : 27) * z, a: Math.random() * 6.3, w: .4 + Math.random() * .8, sw: 8 + Math.random() * 14, rot: Math.random() * 6.3, vr: (Math.random() - .5) * .9 }; };
+  const size = () => { W = innerWidth; H = cv.clientHeight; cv.width = W * k; cv.height = H * k; fl = Array.from({ length: Math.min(70, Math.round(W / 11)) }, () => make(true)); };
+  const tick = t => {
+    raf = requestAnimationFrame(tick); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
+    const ds = scrollY - sy; sy = scrollY; wind += (Math.max(-60, Math.min(60, ds)) - wind) * .12;   // при прокрутке снег подхватывает движение
+    cx.setTransform(k, 0, 0, k, 0, 0); cx.clearRect(0, 0, W, H);
+    fl.forEach((f, i) => {
+      f.a += f.w * dt; f.rot += f.vr * dt; f.y += f.v * dt - wind * .25 * f.z; const x = f.x + Math.sin(f.a) * f.sw;
+      if (f.y > H + 20) { fl[i] = make(false); return; } if (f.y < -40) f.y = H;
+      cx.save(); cx.globalAlpha = .5 + .5 * f.z; cx.translate(x, f.y); if (f.s) cx.rotate(f.rot); cx.drawImage(f.s ? star : dot, -f.r / 2, -f.r / 2, f.r, f.r); cx.restore();
+    });
+  };
+  const run = () => { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  size(); run(); addEventListener('resize', () => { if (innerWidth !== W) size(); }); document.addEventListener('visibilitychange', run);
+}
 
 // ---------- Старт ----------
 function ageGate() {
@@ -817,6 +965,7 @@ function ageGate() {
   });
 }
 (async () => {
+  snow();
   await ageGate();
   try { await load(); } catch (e) { $('#main').innerHTML = '<div class="empty">Не удалось загрузить каталог. Проверь интернет и обнови страницу.</div>'; return; }
   const h = location.hash.slice(1);

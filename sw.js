@@ -1,6 +1,6 @@
-const V='mv-v3';
+const V='mv-v4';
 const SHELL=['./','index.html','app.js','manifest.webmanifest','icons/icon-192.png','vendor/qrcode.js','img/bottle.svg',
- 'fonts/manrope-cyrillic-500-normal.woff2','fonts/manrope-cyrillic-700-normal.woff2','fonts/cormorant-garamond-cyrillic-600-normal.woff2','fonts/oswald-cyrillic-500-normal.woff2'];
+ 'fonts/jost-cyrillic.woff2','fonts/jost-latin.woff2','fonts/oranienbaum-cyrillic.woff2','fonts/oranienbaum-latin.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=='mv-img').map(k=>caches.delete(k)))));self.clients.claim();});
 const netFirst=req=>fetch(req).then(n=>{if(n.ok){const c=n.clone();caches.open(V).then(x=>x.put(req,c));}return n;}).catch(()=>caches.match(req,{ignoreSearch:true}));

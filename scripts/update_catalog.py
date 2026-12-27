@@ -5,7 +5,7 @@ import re, json, html, time, datetime, urllib.request, ssl
 B = 'https://mir-vkusa.ru'
 CATS = ['vino','shampanskoe','viski','konyak','vodka','dzhin','rom','tekila','liker','vermuty_aperitivy','pivo','sidr',
         'spirtnoy_napitok','bezalkogolnaya_produktsiya','gastronomiya','soputstvuyushchie_tovary']
-LIMIT = 800   # пробная версия: сколько позиций держать в приложении (0 = все)
+LIMIT = 0   # сколько позиций держать в приложении (0 = все, что есть в наличии на сайте)
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; MirVkusaApp/1.0)'}
 
 def get(u):
