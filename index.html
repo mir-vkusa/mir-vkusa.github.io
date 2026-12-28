@@ -93,6 +93,10 @@ img{transition:opacity .45s ease}img.lz{opacity:0}
 .lc .cta{margin-top:8px;align-self:flex-start;background:var(--cream);color:var(--wine);font-weight:700;font-size:13px;border-radius:999px;padding:9px 15px}
 .lc .hint{margin-top:16px;font-size:12px;opacity:.75;display:flex;align-items:center;gap:6px}
 
+.both{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 6px;padding:10px 8px 4px;font-size:14px;color:var(--mut)}
+.both a{display:inline-flex;align-items:center;gap:3px;padding:6px 0;font-weight:700;color:var(--wine)}.both svg.i{width:16px;height:16px}
+#qrfull .both{color:rgba(42,27,30,.65);padding:0}
+
 /* поиск */
 .search{display:block;margin-top:14px;position:relative}
 .search input{width:100%;height:52px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);padding:0 18px 0 48px;outline:none;color:var(--tx);transition:border-color .2s,background-color .2s;
@@ -321,11 +325,11 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:12px}td{p
 .sf{display:flex;gap:10px;padding:12px 18px calc(12px + var(--safe));border-top:1px solid var(--line)}
 .fav{width:54px;height:54px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--tx);transition:transform .3s var(--spring)}
 .fav.on{color:var(--brass)}.fav.on svg.i{fill:var(--brass)}.fav:active{transform:scale(.85)}
-#qrfull{position:fixed;inset:0;z-index:40;background:var(--cream);color:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;opacity:0;pointer-events:none;transition:opacity .25s}
+#qrfull{position:fixed;inset:0;z-index:40;background:var(--cream);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;opacity:0;pointer-events:none;transition:opacity .25s}
 #qrfull.on{opacity:1;pointer-events:auto}
-#qrfull .x{background:rgba(42,27,30,.08);color:var(--bg);border-color:rgba(42,27,30,.15)}
+#qrfull .x{background:rgba(42,27,30,.08);color:var(--ink);border-color:rgba(42,27,30,.15)}
 #qrfull .muted{color:rgba(42,27,30,.6)}
-#qrfull .btn.ghost{color:var(--bg);border-color:rgba(42,27,30,.3)}
+#qrfull .btn.ghost{color:var(--ink);border-color:rgba(42,27,30,.3)}
 #qrfull .big{width:min(78vw,340px);aspect-ratio:1;transform:scale(.9);transition:transform .4s var(--spring)}#qrfull.on .big{transform:none}
 #qrfull .big svg{width:100%;height:100%}
 #qrfull h2{font:600 34px var(--fh);text-align:center}
@@ -392,6 +396,6 @@ nav{background:rgba(255,251,245,.74);border:1px solid var(--glb);box-shadow:inse
 <!--DATA-->
 <script src="vendor/qrcode.js"></script>
 <!-- номер v менять при каждом изменении app.js или index.html, такой же в sw.js -->
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

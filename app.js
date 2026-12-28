@@ -4,7 +4,7 @@
 // ---------- Настройки ----------
 const CFG = {
   site: 'https://mir-vkusa.ru',
-  bot: 'https://t.me/PremiumWine_NSK_bot',      // бот, который выдаёт QR карты
+  bot: 'https://t.me/mir_vkusa_bonus_bot',      // официальный бот сети, оформляет карту и выдаёт QR
   channel: 'https://t.me/premiumwinensk',
   // Куда уходит заявка. Ключ: id винотеки из shops.json. Если для винотеки адреса нет, письмо уходит на общий адрес.
   emailDefault: 'mirvkusa.iva@yandex.ru',
@@ -225,12 +225,15 @@ function loyaltyCard() {
     <div class="hint">${c ? 'Нажми, чтобы показать код на кассе' : 'QR появится, как только войдёшь по номеру телефона'}</div>
   </div>`;
 }
+// QR строится из номера телефона; саму карту оформляет бот, иначе касса гостя не найдёт
+const botHint = () => `<div class="both">Ещё нет карты? <a href="${CFG.bot}" target="_blank" rel="noopener">Оформи в боте ${ic('arrow')}</a></div>`;
 function openQR() {
   const el = $('#qrfull');
   el.innerHTML = `<button class="x" data-qrclose aria-label="Закрыть">${ic('x')}</button>
     <h2>Карта друга</h2><div class="big">${qrSvg(cardCode())}</div>
     <p class="muted" style="text-align:center;margin:0">${esc(S.user.name)} · ${esc(S.user.phone)}</p>
     <p class="muted" style="display:flex;gap:8px;align-items:center;font-size:13px;margin:0">${ic('sun')} Прибавь яркость, так код считается быстрее</p>
+    ${botHint()}
     <button class="btn ghost" data-qrclose>Готово</button>`;
   el.classList.add('on');
 }
@@ -451,6 +454,7 @@ function vHome() {
   <header class="top"><div class="hi">Привет${u?.name ? ', ' + esc(u.name.split(' ')[0]) : ''}<small>${u?.city ? 'Твой город: ' + esc(u.city) : 'Мир вкуса и Premium Wine'}</small></div>
     <button class="pill" data-go="shops">${ic('pin')} Винотеки</button></header>
   ${loyaltyCard()}
+  ${botHint()}
   ${S.user ? `<button class="yr press" data-go="year"><span><b>Мой винный год</b><small>Календарь, итоги и что попробовать дальше</small></span>${ic('next')}</button>` : ''}
   <label class="search"><input id="q" type="search" placeholder="Найти вино, сорт, страну" value="${esc(S.q)}" enterkeyhint="search"></label>
   ${S.arts.length ? `<section><h2 class="sec">Статьи<button data-go="feed">Все ${ic('next')}</button></h2>

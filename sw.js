@@ -1,5 +1,5 @@
-const V='mv-v7';
-const SHELL=['./','index.html','app.js?v=7','manifest.webmanifest','icons/icon-192.png','vendor/qrcode.js','img/bottle.svg',
+const V='mv-v8';
+const SHELL=['./','index.html','app.js?v=8','manifest.webmanifest','icons/icon-192.png','vendor/qrcode.js','img/bottle.svg',
  'fonts/jost-cyrillic.woff2','fonts/jost-latin.woff2','fonts/oranienbaum-cyrillic.woff2','fonts/oranienbaum-latin.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).catch(()=>{}));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=='mv-img').map(k=>caches.delete(k)))));self.clients.claim();});
